@@ -27,7 +27,10 @@ def eval_model(args):
     disable_torch_init()
 
     tokenizer, model, image_processor, context_len = load_pretrained_model(
-        args.model_path, args.model_type)
+        args.model_path, args.model_type,
+        use_fastv=args.use_fastv,
+        fastv_prune_start_layer=args.fastv_prune_start_layer,
+        fastv_prune_ratio=args.fastv_prune_ratio)
 
     qs = args.query
     qs = DEFAULT_IMAGE_TOKEN + '\n' + qs
@@ -91,6 +94,10 @@ if __name__ == "__main__":
     parser.add_argument("--num_beams", type=int, default=1)
     parser.add_argument("--do_sample", type=bool, default=False)
     parser.add_argument("--max_new_tokens", type=int, default=512)
+    # FastV arguments
+    parser.add_argument("--use-fastv", action="store_true", help="Enable FastV token pruning for faster inference")
+    parser.add_argument("--fastv-prune-start-layer", type=int, default=2, help="Layer to start FastV pruning (default: 2)")
+    parser.add_argument("--fastv-prune-ratio", type=float, default=0.5, help="Ratio of visual tokens to keep (default: 0.5)")
     args = parser.parse_args()
 
     eval_model(args)

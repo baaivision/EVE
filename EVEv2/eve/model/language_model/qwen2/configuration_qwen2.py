@@ -78,6 +78,12 @@ class Qwen2Config(PretrainedConfig):
             The number of layers that use SWA (Sliding Window Attention). The bottom layers use SWA while the top use full attention.
         attention_dropout (`float`, *optional*, defaults to 0.0):
             The dropout ratio for the attention probabilities.
+        use_fastv (`bool`, *optional*, defaults to `False`):
+            Whether to use FastV token pruning for accelerated inference.
+        fastv_prune_start_layer (`int`, *optional*, defaults to 2):
+            Layer index to start FastV pruning (e.g., 2 means after layer 2).
+        fastv_prune_ratio (`float`, *optional*, defaults to 0.5):
+            Ratio of visual tokens to KEEP (e.g., 0.5 keeps 50% of visual tokens).
 
     ```python
     >>> from transformers import Qwen2Model, Qwen2Config
@@ -114,6 +120,9 @@ class Qwen2Config(PretrainedConfig):
         sliding_window=4096,
         max_window_layers=28,
         attention_dropout=0.0,
+        use_fastv=False,
+        fastv_prune_start_layer=2,
+        fastv_prune_ratio=0.5,
         **kwargs,
     ):
         self.vocab_size = vocab_size
@@ -137,6 +146,9 @@ class Qwen2Config(PretrainedConfig):
         self.use_cache = use_cache
         self.rope_theta = rope_theta
         self.attention_dropout = attention_dropout
+        self.use_fastv = use_fastv
+        self.fastv_prune_start_layer = fastv_prune_start_layer
+        self.fastv_prune_ratio = fastv_prune_ratio
 
         super().__init__(
             tie_word_embeddings=tie_word_embeddings,

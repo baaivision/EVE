@@ -50,6 +50,11 @@ from transformers.utils import (
 )
 from .configuration_llama import LlamaConfig
 
+# Import FastV
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from fastv import FastVPruner
 
 logger = logging.get_logger(__name__)
 
@@ -1020,7 +1025,16 @@ class LlamaModel(LlamaPreTrainedModel):
         all_self_attns = () if output_attentions else None
         next_decoder_cache = None
 
-        for decoder_layer in self.layers:
+        # Initialize FastV pruner if enabled
+        fastv_pruner = None
+        if self.config.use_fastv and hasattr(self, '_visual_token_mask') and self._visual_token_mask is not None and not self.training:
+            fastv_pruner = FastVPruner(
+                prune_start_layer=self.config.fastv_prune_start_layer,
+                prune_ratio=self.config.fastv_prune_ratio,
+                num_layers=self.config.num_hidden_layers
+            )
+
+        for layer_idx, decoder_layer in enumerate(self.layers):
             if output_hidden_states:
                 all_hidden_states += (hidden_states,)
 
@@ -1049,6 +1063,23 @@ class LlamaModel(LlamaPreTrainedModel):
                 )
 
             hidden_states = layer_outputs[0]
+
+            # Apply FastV pruning after specific layer
+            if fastv_pruner is not None and fastv_pruner.should_prune(layer_idx):
+                visual_token_mask = getattr(self, '_visual_token_mask', None)
+                if visual_token_mask is not None:
+                    hidden_states, causal_mask, visual_token_mask, _ = fastv_pruner.prune_tokens(
+                        hidden_states, causal_mask, visual_token_mask, layer_idx
+                    )
+                    self._visual_token_mask = visual_token_mask
+                    # Update position_ids and cache_position after pruning
+                    if position_ids is not None:
+                        batch_size, new_seq_len = hidden_states.shape[:2]
+                        position_ids = torch.arange(0, new_seq_len, dtype=torch.long, device=hidden_states.device)
+                        position_ids = position_ids.unsqueeze(0).expand(batch_size, -1)
+                    if cache_position is not None:
+                        new_seq_len = hidden_states.shape[1]
+                        cache_position = torch.arange(0, new_seq_len, device=hidden_states.device)
 
             if use_cache:
                 next_decoder_cache = layer_outputs[2 if output_attentions else 1]

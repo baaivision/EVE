@@ -44,6 +44,12 @@ from transformers.utils import (
 )
 from .configuration_qwen2 import Qwen2Config
 
+# Import FastV
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from fastv import FastVPruner
+
 
 if is_flash_attn_2_available():
     from flash_attn import flash_attn_func, flash_attn_varlen_func
@@ -1140,7 +1146,16 @@ class Qwen2Model(Qwen2PreTrainedModel):
         all_self_attns = () if output_attentions else None
         next_decoder_cache = None
 
-        for decoder_layer in self.layers:
+        # Initialize FastV pruner if enabled
+        fastv_pruner = None
+        if self.config.use_fastv and visual_token_mask is not None and not self.training:
+            fastv_pruner = FastVPruner(
+                prune_start_layer=self.config.fastv_prune_start_layer,
+                prune_ratio=self.config.fastv_prune_ratio,
+                num_layers=self.config.num_hidden_layers
+            )
+
+        for layer_idx, decoder_layer in enumerate(self.layers):
             if output_hidden_states:
                 all_hidden_states += (hidden_states,)
 
@@ -1167,6 +1182,17 @@ class Qwen2Model(Qwen2PreTrainedModel):
                 )
 
             hidden_states = layer_outputs[0]
+
+            # Apply FastV pruning after specific layer
+            if fastv_pruner is not None and fastv_pruner.should_prune(layer_idx):
+                hidden_states, attention_mask, visual_token_mask, _ = fastv_pruner.prune_tokens(
+                    hidden_states, attention_mask, visual_token_mask, layer_idx
+                )
+                # Update position_ids after pruning
+                if position_ids is not None:
+                    batch_size, new_seq_len = hidden_states.shape[:2]
+                    position_ids = torch.arange(0, new_seq_len, dtype=torch.long, device=hidden_states.device)
+                    position_ids = position_ids.unsqueeze(0).expand(batch_size, -1)
 
             if use_cache:
                 next_decoder_cache = layer_outputs[2 if output_attentions else 1]

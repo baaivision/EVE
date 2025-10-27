@@ -7,7 +7,8 @@ from transformers import AutoTokenizer
 from eve.model import *
 
 
-def load_pretrained_model(model_path, model_type, device_map="auto", device="cuda"):
+def load_pretrained_model(model_path, model_type, device_map="auto", device="cuda",
+                          use_fastv=False, fastv_prune_start_layer=2, fastv_prune_ratio=0.5):
     if model_type not in ['qwen2', 'llama3']:
         raise ValueError(f"Invalid Model Type {model_type}")
 
@@ -29,6 +30,13 @@ def load_pretrained_model(model_path, model_type, device_map="auto", device="cud
             )
     else:
         raise ValueError(f"Invalid model_type in args: {model_type}.")
+
+    # Configure FastV if requested
+    if use_fastv:
+        model.config.use_fastv = True
+        model.config.fastv_prune_start_layer = fastv_prune_start_layer
+        model.config.fastv_prune_ratio = fastv_prune_ratio
+        print(f"FastV enabled: pruning starts at layer {fastv_prune_start_layer}, keeping {fastv_prune_ratio*100}% of visual tokens")
 
     model.resize_token_embeddings(len(tokenizer))
     vision_tower = model.get_vision_tower()

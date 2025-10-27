@@ -123,6 +123,12 @@ class LlamaConfig(PretrainedConfig):
             The dropout ratio for the attention probabilities.
         mlp_bias (`bool`, *optional*, defaults to `False`):
             Whether to use a bias in up_proj, down_proj and gate_proj layers in the MLP layers.
+        use_fastv (`bool`, *optional*, defaults to `False`):
+            Whether to use FastV token pruning for accelerated inference.
+        fastv_prune_start_layer (`int`, *optional*, defaults to 2):
+            Layer index to start FastV pruning (e.g., 2 means after layer 2).
+        fastv_prune_ratio (`float`, *optional*, defaults to 0.5):
+            Ratio of visual tokens to KEEP (e.g., 0.5 keeps 50% of visual tokens).
 
     ```python
     >>> from transformers import LlamaModel, LlamaConfig
@@ -163,6 +169,9 @@ class LlamaConfig(PretrainedConfig):
         attention_bias=False,
         attention_dropout=0.0,
         mlp_bias=False,
+        use_fastv=False,
+        fastv_prune_start_layer=2,
+        fastv_prune_ratio=0.5,
         **kwargs,
     ):
         self.vocab_size = vocab_size
@@ -187,6 +196,9 @@ class LlamaConfig(PretrainedConfig):
         self.attention_bias = attention_bias
         self.attention_dropout = attention_dropout
         self.mlp_bias = mlp_bias
+        self.use_fastv = use_fastv
+        self.fastv_prune_start_layer = fastv_prune_start_layer
+        self.fastv_prune_ratio = fastv_prune_ratio
 
         # Validate the correctness of rotary position embeddings parameters
         # BC: if there is a 'type' field, move it to 'rope_type'.
